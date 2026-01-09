@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+/* Base styles */
+:root {
+    --bg-primary: #f8fafc;
+    --bg-secondary: #ffffff;
+    --bg-sidebar: #0f172a;
+    --text-primary: #1e293b;
+    --text-secondary: #64748b;
+    --border-color: #e2e8f0;
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* Dark theme */
+.dark {
+    --bg-primary: #0f172a;
+    --bg-secondary: #1e293b;
+    --bg-sidebar: #020617;
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --border-color: #334155;
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* Apply theme variables */
+.dark body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+}
+
+.dark .bg-white {
+    background-color: var(--bg-secondary) !important;
+}
+
+.dark .bg-slate-50 {
+    background-color: #1e293b !important;
+}
+
+.dark .text-slate-800 {
+    color: var(--text-primary) !important;
+}
+
+.dark .text-slate-600,
+.dark .text-slate-500 {
+    color: var(--text-secondary) !important;
+}
+
+.dark .border-slate-200 {
+    border-color: var(--border-color) !important;
+}
+
+.dark .border-slate-100 {
+    border-color: #334155 !important;
+}
+
+.dark .hover\:bg-slate-50:hover {
+    background-color: #334155 !important;
+}
+
+.dark .hover\:bg-slate-100:hover {
+    background-color: #334155 !important;
+}
+
+/* Dark theme for cards and shadows */
+.dark .shadow-sm {
+    box-shadow: var(--card-shadow) !important;
+}
+
+/* Compact mode */
+.compact .p-6 {
+    padding: 1rem !important;
+}
+
+.compact .p-8 {
+    padding: 1.5rem !important;
+}
+
+.compact .p-4 {
+    padding: 0.75rem !important;
+}
+
+.compact .gap-6 {
+    gap: 1rem !important;
+}
+
+.compact .gap-4 {
+    gap: 0.75rem !important;
+}
+
+.compact .mb-8 {
+    margin-bottom: 1.5rem !important;
+}
+
+.compact .mb-6 {
+    margin-bottom: 1rem !important;
+}
+
+.compact .mb-4 {
+    margin-bottom: 0.75rem !important;
+}
+
+.compact .text-2xl {
+    font-size: 1.25rem !important;
+}
+
+.compact .text-lg {
+    font-size: 1rem !important;
+}
+
+.compact .space-y-4>*+* {
+    margin-top: 0.75rem !important;
+}
+
+/* Scrollbar styling for dark mode */
+.dark ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.dark ::-webkit-scrollbar-track {
+    background: #1e293b;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+    background: #475569;
+    border-radius: 4px;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+    background: #64748b;
+}
+
+/* Toast Animation */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-fade-in {
+    animation: fadeIn 0.3s ease-out;
+}
