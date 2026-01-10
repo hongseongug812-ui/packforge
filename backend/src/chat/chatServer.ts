@@ -1,6 +1,11 @@
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Server as HttpServer } from 'http';
 
+interface Reaction {
+    emoji: string;
+    users: string[]; // user IDs
+}
+
 interface ChatMessage {
     id: string;
     roomId: string;
@@ -12,6 +17,14 @@ interface ChatMessage {
     read: boolean;
     fileUrl?: string;
     fileName?: string;
+    // Discord-like features
+    reactions?: Reaction[];
+    replyTo?: { id: string; senderName: string; content: string };
+    edited?: boolean;
+    editedAt?: string;
+    deleted?: boolean;
+    pinned?: boolean;
+    mentions?: string[]; // user IDs mentioned
 }
 
 interface ChatRoom {
@@ -20,6 +33,7 @@ interface ChatRoom {
     type: 'direct' | 'group';
     participants: string[];
     createdAt: string;
+    pinnedMessages?: string[]; // message IDs
 }
 
 interface User {
@@ -39,8 +53,8 @@ const socketToUser: Map<string, string> = new Map();
 // Initialize default rooms
 function initializeDefaultRooms() {
     const defaultRooms: ChatRoom[] = [
-        { id: 'room_general', name: '전체 공지', type: 'group', participants: [], createdAt: new Date().toISOString() },
-        { id: 'room_team', name: '기술팀', type: 'group', participants: [], createdAt: new Date().toISOString() },
+        { id: 'room_general', name: '전체 공지', type: 'group', participants: [], createdAt: new Date().toISOString(), pinnedMessages: [] },
+        { id: 'room_team', name: '기술팀', type: 'group', participants: [], createdAt: new Date().toISOString(), pinnedMessages: [] },
     ];
 
     defaultRooms.forEach(room => {
@@ -50,7 +64,7 @@ function initializeDefaultRooms() {
 
     // Add some initial messages
     messages.set('room_general', [
-        { id: '1', roomId: 'room_general', senderId: 'system', senderName: '시스템', content: '채팅방에 오신 것을 환영합니다!', timestamp: new Date().toISOString(), type: 'text', read: false },
+        { id: '1', roomId: 'room_general', senderId: 'system', senderName: '시스템', content: '채팅방에 오신 것을 환영합니다!', timestamp: new Date().toISOString(), type: 'text', read: false, reactions: [] },
     ]);
 }
 
@@ -82,7 +96,7 @@ export function setupChatServer(httpServer: HttpServer): SocketIOServer {
             users.set(user.id, user);
             socketToUser.set(socket.id, user.id);
 
-            // Join all rooms the user is part of (for now, join all)
+            // Join all rooms
             rooms.forEach((room, roomId) => {
                 socket.join(roomId);
                 if (!room.participants.includes(user.id)) {
@@ -106,11 +120,19 @@ export function setupChatServer(httpServer: HttpServer): SocketIOServer {
         // Get messages for a room
         socket.on('get_messages', (roomId: string) => {
             const roomMessages = messages.get(roomId) || [];
-            socket.emit('messages', { roomId, messages: roomMessages });
+            socket.emit('messages', { roomId, messages: roomMessages.filter(m => !m.deleted) });
         });
 
-        // Send message
-        socket.on('send_message', (data: { roomId: string; content: string; type?: string; fileUrl?: string; fileName?: string }) => {
+        // Send message with reply and mentions support
+        socket.on('send_message', (data: {
+            roomId: string;
+            content: string;
+            type?: string;
+            fileUrl?: string;
+            fileName?: string;
+            replyTo?: { id: string; senderName: string; content: string };
+            mentions?: string[];
+        }) => {
             const userId = socketToUser.get(socket.id);
             const user = userId ? users.get(userId) : null;
 
@@ -130,6 +152,9 @@ export function setupChatServer(httpServer: HttpServer): SocketIOServer {
                 read: false,
                 fileUrl: data.fileUrl,
                 fileName: data.fileName,
+                reactions: [],
+                replyTo: data.replyTo,
+                mentions: data.mentions || [],
             };
 
             // Store message
@@ -140,7 +165,187 @@ export function setupChatServer(httpServer: HttpServer): SocketIOServer {
             // Broadcast to room
             io.to(data.roomId).emit('new_message', message);
 
+            // Send notifications for mentions
+            if (data.mentions && data.mentions.length > 0) {
+                data.mentions.forEach(mentionedId => {
+                    const mentionedUser = users.get(mentionedId);
+                    if (mentionedUser && mentionedUser.socketId) {
+                        io.to(mentionedUser.socketId).emit('mention', {
+                            roomId: data.roomId,
+                            message,
+                            mentionedBy: user.name,
+                        });
+                    }
+                });
+            }
+
             console.log(`[Chat] Message from ${user.name} in ${data.roomId}: ${data.content.substring(0, 50)}`);
+        });
+
+        // Add reaction to message
+        socket.on('add_reaction', (data: { roomId: string; messageId: string; emoji: string }) => {
+            const userId = socketToUser.get(socket.id);
+            if (!userId) return;
+
+            const roomMessages = messages.get(data.roomId);
+            if (!roomMessages) return;
+
+            const message = roomMessages.find(m => m.id === data.messageId);
+            if (!message) return;
+
+            if (!message.reactions) message.reactions = [];
+
+            // Find or create reaction
+            let reaction = message.reactions.find(r => r.emoji === data.emoji);
+            if (reaction) {
+                if (!reaction.users.includes(userId)) {
+                    reaction.users.push(userId);
+                }
+            } else {
+                message.reactions.push({ emoji: data.emoji, users: [userId] });
+            }
+
+            io.to(data.roomId).emit('message_reaction', {
+                roomId: data.roomId,
+                messageId: data.messageId,
+                reactions: message.reactions,
+            });
+
+            console.log(`[Chat] Reaction ${data.emoji} added to message ${data.messageId}`);
+        });
+
+        // Remove reaction from message
+        socket.on('remove_reaction', (data: { roomId: string; messageId: string; emoji: string }) => {
+            const userId = socketToUser.get(socket.id);
+            if (!userId) return;
+
+            const roomMessages = messages.get(data.roomId);
+            if (!roomMessages) return;
+
+            const message = roomMessages.find(m => m.id === data.messageId);
+            if (!message || !message.reactions) return;
+
+            const reaction = message.reactions.find(r => r.emoji === data.emoji);
+            if (reaction) {
+                reaction.users = reaction.users.filter(u => u !== userId);
+                if (reaction.users.length === 0) {
+                    message.reactions = message.reactions.filter(r => r.emoji !== data.emoji);
+                }
+            }
+
+            io.to(data.roomId).emit('message_reaction', {
+                roomId: data.roomId,
+                messageId: data.messageId,
+                reactions: message.reactions,
+            });
+        });
+
+        // Edit message
+        socket.on('edit_message', (data: { roomId: string; messageId: string; content: string }) => {
+            const userId = socketToUser.get(socket.id);
+            if (!userId) return;
+
+            const roomMessages = messages.get(data.roomId);
+            if (!roomMessages) return;
+
+            const message = roomMessages.find(m => m.id === data.messageId);
+            if (!message || message.senderId !== userId) {
+                socket.emit('error', { message: 'Cannot edit this message' });
+                return;
+            }
+
+            message.content = data.content;
+            message.edited = true;
+            message.editedAt = new Date().toISOString();
+
+            io.to(data.roomId).emit('message_edited', {
+                roomId: data.roomId,
+                messageId: data.messageId,
+                content: data.content,
+                editedAt: message.editedAt,
+            });
+
+            console.log(`[Chat] Message ${data.messageId} edited`);
+        });
+
+        // Delete message
+        socket.on('delete_message', (data: { roomId: string; messageId: string }) => {
+            const userId = socketToUser.get(socket.id);
+            if (!userId) return;
+
+            const roomMessages = messages.get(data.roomId);
+            if (!roomMessages) return;
+
+            const message = roomMessages.find(m => m.id === data.messageId);
+            if (!message || message.senderId !== userId) {
+                socket.emit('error', { message: 'Cannot delete this message' });
+                return;
+            }
+
+            message.deleted = true;
+            message.content = '삭제된 메시지입니다';
+
+            io.to(data.roomId).emit('message_deleted', {
+                roomId: data.roomId,
+                messageId: data.messageId,
+            });
+
+            console.log(`[Chat] Message ${data.messageId} deleted`);
+        });
+
+        // Pin message
+        socket.on('pin_message', (data: { roomId: string; messageId: string }) => {
+            const roomMessages = messages.get(data.roomId);
+            const room = rooms.get(data.roomId);
+            if (!roomMessages || !room) return;
+
+            const message = roomMessages.find(m => m.id === data.messageId);
+            if (!message) return;
+
+            message.pinned = true;
+            if (!room.pinnedMessages) room.pinnedMessages = [];
+            if (!room.pinnedMessages.includes(data.messageId)) {
+                room.pinnedMessages.push(data.messageId);
+            }
+
+            io.to(data.roomId).emit('message_pinned', {
+                roomId: data.roomId,
+                messageId: data.messageId,
+                pinned: true,
+            });
+
+            console.log(`[Chat] Message ${data.messageId} pinned`);
+        });
+
+        // Unpin message
+        socket.on('unpin_message', (data: { roomId: string; messageId: string }) => {
+            const roomMessages = messages.get(data.roomId);
+            const room = rooms.get(data.roomId);
+            if (!roomMessages || !room) return;
+
+            const message = roomMessages.find(m => m.id === data.messageId);
+            if (!message) return;
+
+            message.pinned = false;
+            if (room.pinnedMessages) {
+                room.pinnedMessages = room.pinnedMessages.filter(id => id !== data.messageId);
+            }
+
+            io.to(data.roomId).emit('message_pinned', {
+                roomId: data.roomId,
+                messageId: data.messageId,
+                pinned: false,
+            });
+        });
+
+        // Get pinned messages
+        socket.on('get_pinned_messages', (roomId: string) => {
+            const room = rooms.get(roomId);
+            const roomMessages = messages.get(roomId);
+            if (!room || !roomMessages) return;
+
+            const pinnedMessages = roomMessages.filter(m => m.pinned);
+            socket.emit('pinned_messages', { roomId, messages: pinnedMessages });
         });
 
         // Typing indicator
@@ -170,7 +375,6 @@ export function setupChatServer(httpServer: HttpServer): SocketIOServer {
                     }
                 });
 
-                // Notify sender that messages were read
                 io.to(data.roomId).emit('messages_read', {
                     roomId: data.roomId,
                     messageIds: data.messageIds,
@@ -195,12 +399,13 @@ export function setupChatServer(httpServer: HttpServer): SocketIOServer {
                 type: data.type,
                 participants: [userId, ...data.participants],
                 createdAt: new Date().toISOString(),
+                pinnedMessages: [],
             };
 
             rooms.set(roomId, room);
             messages.set(roomId, []);
 
-            // Join all participants to the room
+            // Join all participants
             room.participants.forEach(participantId => {
                 const participant = users.get(participantId);
                 if (participant && participant.socketId) {
@@ -211,9 +416,7 @@ export function setupChatServer(httpServer: HttpServer): SocketIOServer {
                 }
             });
 
-            // Notify all participants
             io.to(roomId).emit('room_created', room);
-
             console.log(`[Chat] Room created: ${room.name} (${roomId})`);
         });
 
@@ -243,19 +446,23 @@ export function setupChatServer(httpServer: HttpServer): SocketIOServer {
         });
     });
 
-    console.log('[Chat] Socket.IO server initialized');
+    console.log('[Chat] Socket.IO server initialized with Discord-like features');
     return io;
 }
 
-// REST API handlers for chat
+// REST API handlers
 export function getRooms(): ChatRoom[] {
     return Array.from(rooms.values());
 }
 
 export function getMessages(roomId: string): ChatMessage[] {
-    return messages.get(roomId) || [];
+    return (messages.get(roomId) || []).filter(m => !m.deleted);
 }
 
 export function getOnlineUsers(): User[] {
     return Array.from(users.values()).filter(u => u.online);
+}
+
+export function getPinnedMessages(roomId: string): ChatMessage[] {
+    return (messages.get(roomId) || []).filter(m => m.pinned && !m.deleted);
 }
