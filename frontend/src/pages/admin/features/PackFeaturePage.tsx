@@ -35,6 +35,11 @@ import {
     QualityScoreFeature,
     PipeDiagramFeature,
     PartsCompatFeature,
+    // Worker Tools Features
+    TodayScheduleFeature,
+    TimesheetFeature,
+    MySalaryFeature,
+    LeaveRequestFeature,
 } from './components';
 
 
@@ -109,6 +114,11 @@ const FeatureContent: Record<string, React.FC> = {
     'insurance-link': InsuranceLinkFeature,
     'telemedicine': TelemedicineFeature,
     'lab-results': LabResultsFeature,
+    // Worker Tools Features
+    'today-schedule': TodayScheduleFeature,
+    'timesheet': TimesheetFeature,
+    'my-salary': MySalaryFeature,
+    'leave-request': LeaveRequestFeature,
 };
 
 export default function PackFeaturePage() {

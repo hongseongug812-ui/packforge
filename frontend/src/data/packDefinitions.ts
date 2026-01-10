@@ -206,7 +206,34 @@ export const packDefinitions: PackDefinition[] = [
             ],
         },
     },
+    {
+        id: 'worker-tools',
+        title: 'Worker Tools Pack',
+        icon: '👷',
+        description: '직원 업무 관리를 위한 필수 도구 모음',
+        category: '직원관리',
+        price: 'Free',
+        ticketType: 'WorkerTools',
+        baseFeatures: ['기본 출근부', '작업 목록', '알림'],
+        additionalFeatures: [
+            { id: 'today-schedule', name: '오늘의 일정', description: '직원이 오늘 배정된 작업을 타임라인 형태로 확인', icon: '📅' },
+            { id: 'timesheet', name: '출퇴근 관리', description: '출근/퇴근 기록 및 근무시간 자동 계산', icon: '⏰' },
+            { id: 'my-salary', name: '급여 확인', description: '이번 달 예상 급여 및 성과급 확인', icon: '💰' },
+            { id: 'leave-request', name: '휴가 신청', description: '연차/병가/반차 신청 및 잔여 휴가 확인', icon: '🏖️' },
+        ],
+        formSchema: {
+            id: 'worker-tools-schema',
+            name: '직원 도구 설정',
+            fields: [
+                { id: 'enable_schedule', label: '일정 확인 허용', type: 'select', required: true, options: [opt('허용'), opt('비허용')] },
+                { id: 'enable_timesheet', label: '출퇴근 기능 허용', type: 'select', required: true, options: [opt('허용'), opt('비허용')] },
+                { id: 'enable_salary', label: '급여 확인 허용', type: 'select', required: true, options: [opt('허용'), opt('비허용')] },
+                { id: 'enable_leave', label: '휴가 신청 허용', type: 'select', required: true, options: [opt('허용'), opt('비허용')] },
+            ],
+        },
+    },
 ];
+
 
 // Helper to get pack by ID
 export const getPackById = (id: string): PackDefinition | undefined => {

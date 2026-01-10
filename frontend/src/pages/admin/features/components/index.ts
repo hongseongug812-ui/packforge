@@ -23,3 +23,9 @@ export { default as RecurringScheduleFeature } from './RecurringScheduleFeature'
 export { default as SupplyTrackerFeature } from './SupplyTrackerFeature';
 export { default as PipeDiagramFeature } from './PipeDiagramFeature';
 export { default as PartsCompatFeature } from './PartsCompatFeature';
+
+// Worker Tools Features
+export { default as TodayScheduleFeature } from './TodayScheduleFeature';
+export { default as TimesheetFeature } from './TimesheetFeature';
+export { default as MySalaryFeature } from './MySalaryFeature';
+export { default as LeaveRequestFeature } from './LeaveRequestFeature';
