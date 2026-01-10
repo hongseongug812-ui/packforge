@@ -50,6 +50,16 @@ const messages: Map<string, ChatMessage[]> = new Map();
 const users: Map<string, User> = new Map();
 const socketToUser: Map<string, string> = new Map();
 
+// Voice channel storage
+interface VoiceParticipant {
+    id: string;
+    name: string;
+    muted: boolean;
+    deafened: boolean;
+}
+const voiceChannels: Map<string, VoiceParticipant[]> = new Map(); // roomId -> participants
+
+
 // Initialize default rooms
 function initializeDefaultRooms() {
     const defaultRooms: ChatRoom[] = [
@@ -429,6 +439,149 @@ export function setupChatServer(httpServer: HttpServer): SocketIOServer {
         socket.on('get_online_users', () => {
             const onlineUsers = Array.from(users.values()).filter(u => u.online);
             socket.emit('online_users', onlineUsers);
+        });
+
+        // ========== VOICE CHANNEL (WebRTC Signaling) ==========
+
+        // Join voice channel
+        socket.on('voice_join', (data: { roomId: string }) => {
+            const userId = socketToUser.get(socket.id);
+            const user = userId ? users.get(userId) : null;
+            if (!user) return;
+
+            const participant: VoiceParticipant = {
+                id: user.id,
+                name: user.name,
+                muted: false,
+                deafened: false,
+            };
+
+            let channelParticipants = voiceChannels.get(data.roomId) || [];
+            if (!channelParticipants.some(p => p.id === user.id)) {
+                channelParticipants.push(participant);
+                voiceChannels.set(data.roomId, channelParticipants);
+            }
+
+            // Join voice room for signaling
+            socket.join(`voice_${data.roomId}`);
+
+            // Notify others in the channel
+            io.to(`voice_${data.roomId}`).emit('voice_user_joined', {
+                roomId: data.roomId,
+                user: participant,
+                participants: channelParticipants,
+            });
+
+            console.log(`[Voice] ${user.name} joined voice channel ${data.roomId}`);
+        });
+
+        // Leave voice channel
+        socket.on('voice_leave', (data: { roomId: string }) => {
+            const userId = socketToUser.get(socket.id);
+            if (!userId) return;
+
+            let channelParticipants = voiceChannels.get(data.roomId) || [];
+            channelParticipants = channelParticipants.filter(p => p.id !== userId);
+            voiceChannels.set(data.roomId, channelParticipants);
+
+            socket.leave(`voice_${data.roomId}`);
+
+            io.to(`voice_${data.roomId}`).emit('voice_user_left', {
+                roomId: data.roomId,
+                oderId: userId,
+                participants: channelParticipants,
+            });
+
+            console.log(`[Voice] ${userId} left voice channel ${data.roomId}`);
+        });
+
+        // Get voice channel participants
+        socket.on('voice_get_participants', (roomId: string) => {
+            const participants = voiceChannels.get(roomId) || [];
+            socket.emit('voice_participants', { roomId, participants });
+        });
+
+        // WebRTC Signaling: Offer
+        socket.on('voice_offer', (data: { roomId: string; targetUserId: string; offer: unknown }) => {
+            const userId = socketToUser.get(socket.id);
+            const user = userId ? users.get(userId) : null;
+            if (!user) return;
+
+            const targetUser = users.get(data.targetUserId);
+            if (targetUser && targetUser.socketId) {
+                io.to(targetUser.socketId).emit('voice_offer', {
+                    roomId: data.roomId,
+                    fromUserId: user.id,
+                    fromUserName: user.name,
+                    offer: data.offer,
+                });
+            }
+        });
+
+        // WebRTC Signaling: Answer
+        socket.on('voice_answer', (data: { roomId: string; targetUserId: string; answer: unknown }) => {
+            const userId = socketToUser.get(socket.id);
+            if (!userId) return;
+
+            const targetUser = users.get(data.targetUserId);
+            if (targetUser && targetUser.socketId) {
+                io.to(targetUser.socketId).emit('voice_answer', {
+                    roomId: data.roomId,
+                    fromUserId: userId,
+                    answer: data.answer,
+                });
+            }
+        });
+
+        // WebRTC Signaling: ICE Candidate
+        socket.on('voice_ice_candidate', (data: { roomId: string; targetUserId: string; candidate: unknown }) => {
+            const userId = socketToUser.get(socket.id);
+            if (!userId) return;
+
+            const targetUser = users.get(data.targetUserId);
+            if (targetUser && targetUser.socketId) {
+                io.to(targetUser.socketId).emit('voice_ice_candidate', {
+                    roomId: data.roomId,
+                    fromUserId: userId,
+                    candidate: data.candidate,
+                });
+            }
+        });
+
+        // Mute/Unmute
+        socket.on('voice_mute', (data: { roomId: string; muted: boolean }) => {
+            const userId = socketToUser.get(socket.id);
+            if (!userId) return;
+
+            const channelParticipants = voiceChannels.get(data.roomId) || [];
+            const participant = channelParticipants.find(p => p.id === userId);
+            if (participant) {
+                participant.muted = data.muted;
+            }
+
+            io.to(`voice_${data.roomId}`).emit('voice_user_muted', {
+                roomId: data.roomId,
+                oderId: userId,
+                muted: data.muted,
+            });
+        });
+
+        // Deafen/Undeafen
+        socket.on('voice_deafen', (data: { roomId: string; deafened: boolean }) => {
+            const userId = socketToUser.get(socket.id);
+            if (!userId) return;
+
+            const channelParticipants = voiceChannels.get(data.roomId) || [];
+            const participant = channelParticipants.find(p => p.id === userId);
+            if (participant) {
+                participant.deafened = data.deafened;
+            }
+
+            io.to(`voice_${data.roomId}`).emit('voice_user_deafened', {
+                roomId: data.roomId,
+                oderId: userId,
+                deafened: data.deafened,
+            });
         });
 
         // Disconnect

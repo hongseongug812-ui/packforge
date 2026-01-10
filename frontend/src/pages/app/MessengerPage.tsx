@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import {
     Send, Search, Users, MessageCircle, Check, CheckCheck, Circle, ArrowLeft,
     Plus, X, Paperclip, Smile, MoreVertical, Reply, Edit2, Trash2, Pin,
-    AtSign, PinOff, CornerUpLeft
+    AtSign, PinOff, CornerUpLeft, Phone, PhoneOff
 } from 'lucide-react';
 import UnifiedLayout from '../../components/layout/UnifiedLayout';
+import VoiceChat from '../../components/chat/VoiceChat';
 import { useChatStore } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useBrandStore } from '../../store/useBrandStore';
 import { useAppStore } from '../../store/useAppStore';
+import { chatService } from '../../services/chatService';
+
 
 const QUICK_REACTIONS = ['👍', '❤️', '😊', '😂', '😮', '😢', '🎉', '🔥'];
 
@@ -36,7 +39,8 @@ export default function MessengerPage() {
     const [showReactionPicker, setShowReactionPicker] = useState<string | null>(null);
     const [showMessageMenu, setShowMessageMenu] = useState<string | null>(null);
     const [isTyping, setIsTyping] = useState(false);
-    const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const [showVoicePanel, setShowVoicePanel] = useState(false);
+    const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -265,14 +269,34 @@ export default function MessengerPage() {
                                         </p>
                                     </div>
                                 </div>
-                                <div className="flex items-center gap-1">
+                                <div className="flex items-center gap-2">
                                     {pinnedMessages.length > 0 && (
                                         <span className="px-2 py-1 bg-amber-100 text-amber-700 text-xs rounded-full flex items-center gap-1">
                                             <Pin className="w-3 h-3" /> {pinnedMessages.length}
                                         </span>
                                     )}
+                                    <button
+                                        onClick={() => setShowVoicePanel(!showVoicePanel)}
+                                        className={`p-2 rounded-lg transition-colors ${showVoicePanel ? 'bg-green-100 text-green-600' : 'hover:bg-slate-100 text-slate-500'}`}
+                                        title="음성 통화"
+                                    >
+                                        {showVoicePanel ? <PhoneOff className="w-5 h-5" /> : <Phone className="w-5 h-5" />}
+                                    </button>
                                 </div>
                             </div>
+
+                            {/* Voice Chat Panel */}
+                            {showVoicePanel && activeRoom && (
+                                <div className="p-4 border-b border-slate-200">
+                                    <VoiceChat
+                                        roomId={activeRoom.id}
+                                        roomName={activeRoom.name}
+                                        socket={chatService.isConnected() ? chatService : null}
+                                        userId={user?.email || ''}
+                                        onClose={() => setShowVoicePanel(false)}
+                                    />
+                                </div>
+                            )}
 
                             {/* Messages */}
                             <div className="flex-1 overflow-y-auto p-4 space-y-2 bg-slate-50" onClick={() => { setShowReactionPicker(null); setShowMessageMenu(null); }}>
