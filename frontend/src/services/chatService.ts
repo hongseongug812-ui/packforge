@@ -321,6 +321,11 @@ class ChatService {
     isConnected(): boolean {
         return this.socket?.connected ?? false;
     }
+
+    getSocket(): Socket | null {
+        return this.socket;
+    }
 }
+
 
 export const chatService = new ChatService();

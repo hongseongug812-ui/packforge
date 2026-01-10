@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import {
     Send, Search, Users, MessageCircle, Check, CheckCheck, Circle, ArrowLeft,
     Plus, X, Paperclip, Smile, MoreVertical, Reply, Edit2, Trash2, Pin,
-    AtSign, PinOff, CornerUpLeft, Phone, PhoneOff, PenTool
+    AtSign, PinOff, CornerUpLeft, Phone, PhoneOff, PenTool, Volume2, ChevronDown
 } from 'lucide-react';
 import UnifiedLayout from '../../components/layout/UnifiedLayout';
 import VoiceChat from '../../components/chat/VoiceChat';
+import VoiceChannel from '../../components/chat/VoiceChannel';
 import Whiteboard from '../../components/chat/Whiteboard';
 import { useChatStore } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -248,6 +249,27 @@ export default function MessengerPage() {
                             </button>
                         ))}
                     </div>
+
+                    {/* Voice Channels Section - Discord Style */}
+                    <div className="border-t border-slate-200 bg-gradient-to-b from-slate-50 to-slate-100">
+                        <div className="px-3 py-2 flex items-center gap-1 text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                            <ChevronDown className="w-3 h-3" />
+                            음성 채널
+                        </div>
+                        <div className="pb-2">
+                            {filteredRooms.slice(0, 2).map(room => (
+                                <div key={`voice-${room.id}`} className="px-2">
+                                    <VoiceChannel
+                                        roomId={room.id}
+                                        roomName={`🔊 ${room.name}`}
+                                        socket={chatService.getSocket()}
+                                        userId={user?.email || ''}
+                                        userName={user?.name || ''}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    </div>
                 </div>
 
                 {/* Chat Area */}
@@ -300,7 +322,7 @@ export default function MessengerPage() {
                                     <VoiceChat
                                         roomId={activeRoom.id}
                                         roomName={activeRoom.name}
-                                        socket={chatService.isConnected() ? chatService : null}
+                                        socket={chatService.getSocket()}
                                         userId={user?.email || ''}
                                         onClose={() => setShowVoicePanel(false)}
                                     />
@@ -541,12 +563,13 @@ export default function MessengerPage() {
             {showWhiteboard && activeRoom && (
                 <Whiteboard
                     roomId={activeRoom.id}
-                    socket={chatService}
+                    socket={chatService.getSocket()}
                     userId={user?.email || ''}
                     userName={user?.name || ''}
                     onClose={() => setShowWhiteboard(false)}
                 />
             )}
+
         </UnifiedLayout>
     );
 }

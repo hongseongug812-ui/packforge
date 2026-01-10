@@ -427,10 +427,13 @@ export function setupChatServer(httpServer: HttpServer): SocketIOServer {
             rooms.set(roomId, room);
             messages.set(roomId, []);
 
-            // Join all participants
+            // Join creator first
+            socket.join(roomId);
+
+            // Join other participants
             room.participants.forEach(participantId => {
                 const participant = users.get(participantId);
-                if (participant && participant.socketId) {
+                if (participant && participant.socketId && participant.socketId !== socket.id) {
                     const participantSocket = io.sockets.sockets.get(participant.socketId);
                     if (participantSocket) {
                         participantSocket.join(roomId);
@@ -438,9 +441,11 @@ export function setupChatServer(httpServer: HttpServer): SocketIOServer {
                 }
             });
 
+            // Emit to all in room (including creator)
             io.to(roomId).emit('room_created', room);
             console.log(`[Chat] Room created: ${room.name} (${roomId})`);
         });
+
 
         // Get room list
         socket.on('get_rooms', () => {
