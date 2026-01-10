@@ -6,6 +6,7 @@ import {
 import AdminLayout from '../../components/layout/AdminLayout';
 import { useBrandStore } from '../../store/useBrandStore';
 import { useNotificationStore } from '../../store/useNotificationStore';
+import { useAuthStore } from '../../store/useAuthStore';
 import { packDefinitions, type PackDefinition } from '../../data/packDefinitions';
 
 const packStats: Record<string, { rating: number; installs: number; reviews: number }> = {
@@ -176,6 +177,7 @@ const PackCard = ({
 
 export default function MarketplacePage() {
     const { primaryColor, installedPacks, activePacks, installPack, uninstallPack, activatePack, deactivatePack } = useBrandStore();
+    const { user } = useAuthStore();
     const [selectedCategory, setSelectedCategory] = useState('전체');
     const [expandedPack, setExpandedPack] = useState<string | null>(null);
     const [installing, setInstalling] = useState<string | null>(null);
@@ -330,7 +332,7 @@ export default function MarketplacePage() {
                                 useNotificationStore.getState().addNotification({
                                     type: 'inquiry',
                                     title: '📧 맞춤 템플릿 문의',
-                                    message: '새로운 커스텀 템플릿 제작 문의가 접수되었습니다. 확인 후 고객에게 연락해 주세요.',
+                                    message: `${user?.name || '고객'}님(${user?.email || '이메일 없음'})이 커스텀 템플릿 제작을 문의했습니다. 확인 후 연락해 주세요.`,
                                 });
                             }}
                             className="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all shadow-md hover:shadow-lg"
