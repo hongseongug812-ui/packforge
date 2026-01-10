@@ -2,16 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import {
     Send, Search, Users, MessageCircle, Check, CheckCheck, Circle, ArrowLeft,
     Plus, X, Paperclip, Smile, MoreVertical, Reply, Edit2, Trash2, Pin,
-    AtSign, PinOff, CornerUpLeft, Phone, PhoneOff
+    AtSign, PinOff, CornerUpLeft, Phone, PhoneOff, PenTool
 } from 'lucide-react';
 import UnifiedLayout from '../../components/layout/UnifiedLayout';
 import VoiceChat from '../../components/chat/VoiceChat';
+import Whiteboard from '../../components/chat/Whiteboard';
 import { useChatStore } from '../../store/useChatStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useBrandStore } from '../../store/useBrandStore';
 import { useAppStore } from '../../store/useAppStore';
 import { chatService } from '../../services/chatService';
-
 
 const QUICK_REACTIONS = ['👍', '❤️', '😊', '😂', '😮', '😢', '🎉', '🔥'];
 
@@ -40,10 +40,12 @@ export default function MessengerPage() {
     const [showMessageMenu, setShowMessageMenu] = useState<string | null>(null);
     const [isTyping, setIsTyping] = useState(false);
     const [showVoicePanel, setShowVoicePanel] = useState(false);
+    const [showWhiteboard, setShowWhiteboard] = useState(false);
     const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
+
 
     // Connect on mount
     useEffect(() => {
@@ -281,6 +283,13 @@ export default function MessengerPage() {
                                         title="음성 통화"
                                     >
                                         {showVoicePanel ? <PhoneOff className="w-5 h-5" /> : <Phone className="w-5 h-5" />}
+                                    </button>
+                                    <button
+                                        onClick={() => setShowWhiteboard(true)}
+                                        className="p-2 rounded-lg hover:bg-slate-100 text-slate-500 transition-colors"
+                                        title="협업 그림판"
+                                    >
+                                        <PenTool className="w-5 h-5" />
                                     </button>
                                 </div>
                             </div>
@@ -527,6 +536,18 @@ export default function MessengerPage() {
                     </div>
                 </div>
             )}
+
+            {/* Whiteboard Modal */}
+            {showWhiteboard && activeRoom && (
+                <Whiteboard
+                    roomId={activeRoom.id}
+                    socket={chatService}
+                    userId={user?.email || ''}
+                    userName={user?.name || ''}
+                    onClose={() => setShowWhiteboard(false)}
+                />
+            )}
         </UnifiedLayout>
     );
 }
+

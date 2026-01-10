@@ -59,6 +59,18 @@ interface VoiceParticipant {
 }
 const voiceChannels: Map<string, VoiceParticipant[]> = new Map(); // roomId -> participants
 
+// Whiteboard storage
+interface DrawingData {
+    id: string;
+    tool: 'pen' | 'eraser' | 'line' | 'rect' | 'circle' | 'text';
+    color: string;
+    width: number;
+    points: { x: number; y: number }[];
+    text?: string;
+    userId: string;
+    userName: string;
+}
+const whiteboards: Map<string, DrawingData[]> = new Map(); // roomId -> drawings
 
 // Initialize default rooms
 function initializeDefaultRooms() {
@@ -584,7 +596,77 @@ export function setupChatServer(httpServer: HttpServer): SocketIOServer {
             });
         });
 
-        // Disconnect
+        // ========== WHITEBOARD (Collaborative Drawing) ==========
+
+        // Join whiteboard room
+        socket.on('whiteboard_join', (roomId: string) => {
+            socket.join(`whiteboard_${roomId}`);
+            const drawings = whiteboards.get(roomId) || [];
+            socket.emit('whiteboard_init', { roomId, drawings });
+            console.log(`[Whiteboard] User joined whiteboard for room ${roomId}`);
+        });
+
+        // Leave whiteboard room
+        socket.on('whiteboard_leave', (roomId: string) => {
+            socket.leave(`whiteboard_${roomId}`);
+        });
+
+        // Draw event
+        socket.on('whiteboard_draw', (data: { roomId: string; drawing: DrawingData }) => {
+            const userId = socketToUser.get(socket.id);
+            const user = userId ? users.get(userId) : null;
+            if (!user) return;
+
+            data.drawing.userId = user.id;
+            data.drawing.userName = user.name;
+            data.drawing.id = `draw_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+            let drawings = whiteboards.get(data.roomId) || [];
+            drawings.push(data.drawing);
+            whiteboards.set(data.roomId, drawings);
+
+            // Broadcast to all in whiteboard room except sender
+            socket.to(`whiteboard_${data.roomId}`).emit('whiteboard_draw', {
+                roomId: data.roomId,
+                drawing: data.drawing,
+            });
+        });
+
+        // Undo last drawing
+        socket.on('whiteboard_undo', (data: { roomId: string }) => {
+            const userId = socketToUser.get(socket.id);
+            if (!userId) return;
+
+            let drawings = whiteboards.get(data.roomId) || [];
+            // Find and remove last drawing by this user
+            for (let i = drawings.length - 1; i >= 0; i--) {
+                if (drawings[i].userId === userId) {
+                    const removed = drawings.splice(i, 1)[0];
+                    whiteboards.set(data.roomId, drawings);
+                    io.to(`whiteboard_${data.roomId}`).emit('whiteboard_undo', {
+                        roomId: data.roomId,
+                        drawingId: removed.id,
+                        userId,
+                    });
+                    break;
+                }
+            }
+        });
+
+        // Clear whiteboard
+        socket.on('whiteboard_clear', (data: { roomId: string }) => {
+            whiteboards.set(data.roomId, []);
+            io.to(`whiteboard_${data.roomId}`).emit('whiteboard_clear', { roomId: data.roomId });
+            console.log(`[Whiteboard] Cleared whiteboard for room ${data.roomId}`);
+        });
+
+        // Get all drawings
+        socket.on('whiteboard_get', (roomId: string) => {
+            const drawings = whiteboards.get(roomId) || [];
+            socket.emit('whiteboard_init', { roomId, drawings });
+        });
+
+
         socket.on('disconnect', () => {
             const userId = socketToUser.get(socket.id);
             if (userId) {
