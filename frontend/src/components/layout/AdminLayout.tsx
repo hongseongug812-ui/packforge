@@ -204,7 +204,7 @@ export default function AdminLayout({ children, title, subtitle }: AdminLayoutPr
                 {/* User Section */}
                 <div className="p-4 border-t border-slate-800">
                     <div className="flex items-center gap-3 mb-4">
-                        <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold">
+                        <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold" style={{ backgroundColor: primaryColor }}>
                             {user?.name?.[0] || 'A'}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -288,7 +288,8 @@ export default function AdminLayout({ children, title, subtitle }: AdminLayoutPr
                             <div className="relative">
                                 <button
                                     onClick={() => { setShowProfile(!showProfile); setShowNotifications(false); }}
-                                    className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-sm font-medium hover:bg-blue-700 transition-colors"
+                                    className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-medium hover:opacity-80 transition-colors"
+                                    style={{ backgroundColor: primaryColor }}
                                 >
                                     {user?.name?.[0] || 'A'}
                                 </button>
