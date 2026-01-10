@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import {
     Send, Search, Users, MessageCircle, Check, CheckCheck, Circle, ArrowLeft,
     Plus, X, Paperclip, Smile, MoreVertical, Reply, Edit2, Trash2, Pin,
-    AtSign, PinOff, CornerUpLeft, Phone, PhoneOff, PenTool, Volume2, ChevronDown
+    AtSign, PinOff, CornerUpLeft, PenTool, ChevronDown
 } from 'lucide-react';
 import UnifiedLayout from '../../components/layout/UnifiedLayout';
-import VoiceChat from '../../components/chat/VoiceChat';
 import VoiceChannel from '../../components/chat/VoiceChannel';
 import Whiteboard from '../../components/chat/Whiteboard';
 import { useChatStore } from '../../store/useChatStore';
@@ -40,7 +39,6 @@ export default function MessengerPage() {
     const [showReactionPicker, setShowReactionPicker] = useState<string | null>(null);
     const [showMessageMenu, setShowMessageMenu] = useState<string | null>(null);
     const [isTyping, setIsTyping] = useState(false);
-    const [showVoicePanel, setShowVoicePanel] = useState(false);
     const [showWhiteboard, setShowWhiteboard] = useState(false);
     const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -300,13 +298,6 @@ export default function MessengerPage() {
                                         </span>
                                     )}
                                     <button
-                                        onClick={() => setShowVoicePanel(!showVoicePanel)}
-                                        className={`p-2 rounded-lg transition-colors ${showVoicePanel ? 'bg-green-100 text-green-600' : 'hover:bg-slate-100 text-slate-500'}`}
-                                        title="음성 통화"
-                                    >
-                                        {showVoicePanel ? <PhoneOff className="w-5 h-5" /> : <Phone className="w-5 h-5" />}
-                                    </button>
-                                    <button
                                         onClick={() => setShowWhiteboard(true)}
                                         className="p-2 rounded-lg hover:bg-slate-100 text-slate-500 transition-colors"
                                         title="협업 그림판"
@@ -316,18 +307,6 @@ export default function MessengerPage() {
                                 </div>
                             </div>
 
-                            {/* Voice Chat Panel */}
-                            {showVoicePanel && activeRoom && (
-                                <div className="p-4 border-b border-slate-200">
-                                    <VoiceChat
-                                        roomId={activeRoom.id}
-                                        roomName={activeRoom.name}
-                                        socket={chatService.getSocket()}
-                                        userId={user?.email || ''}
-                                        onClose={() => setShowVoicePanel(false)}
-                                    />
-                                </div>
-                            )}
 
                             {/* Messages */}
                             <div className="flex-1 overflow-y-auto p-4 space-y-2 bg-slate-50" onClick={() => { setShowReactionPicker(null); setShowMessageMenu(null); }}>
