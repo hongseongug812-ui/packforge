@@ -25,6 +25,16 @@ import {
     WarrantyTrackerFeature,
     ModelDatabaseFeature,
     TelemedicineFeature,
+    PetGalleryFeature,
+    WalkGpsFeature,
+    OwnerRealtimeFeature,
+    VetConnectFeature,
+    BeforeAfterFeature,
+    RecurringScheduleFeature,
+    SupplyTrackerFeature,
+    QualityScoreFeature,
+    PipeDiagramFeature,
+    PartsCompatFeature,
 } from './components';
 
 
@@ -413,7 +423,7 @@ const getBreedImage = (breed: string): string => {
     return BREED_IMAGES[breed] || BREED_IMAGES['기타'];
 };
 
-const PetGalleryFeature = () => {
+const _PetGalleryFeature_INLINE = () => {
     const [pets, setPets] = useState<Pet[]>([
         {
             id: '1',
@@ -780,7 +790,7 @@ const MapCenterUpdater = ({ position }: { position: GpsPosition }) => {
     return null;
 };
 
-const WalkGpsFeature = () => {
+const _WalkGpsFeature_INLINE = () => {
     const [isWalking, setIsWalking] = useState(false);
     const [isPaused, setIsPaused] = useState(false);
     const [elapsedTime, setElapsedTime] = useState(0);
@@ -1328,7 +1338,7 @@ const _TelemedicineFeature_INLINE = () => {
 };
 
 // Owner Realtime Notification Feature with Pet Selection
-const OwnerRealtimeFeature = () => {
+const _OwnerRealtimeFeature_INLINE = () => {
     const [selectedPet, setSelectedPet] = useState('코코');
     const [customMessage, setCustomMessage] = useState('');
     const [isSending, setIsSending] = useState(false);
@@ -1492,7 +1502,7 @@ interface PartnerHospital {
     is24h: boolean;
 }
 
-const VetConnectFeature = () => {
+const _VetConnectFeature_INLINE = () => {
     const [hospitals, setHospitals] = useState<PartnerHospital[]>([
         { id: '1', name: '해피펫 동물병원', phone: '02-1234-5678', distance: '0.5km', address: '서울시 강남구 역삼동 123', is24h: false },
         { id: '2', name: '24시 펫케어', phone: '02-9876-5432', distance: '1.2km', address: '서울시 강남구 삼성동 456', is24h: true },
@@ -1723,7 +1733,7 @@ interface ComparisonRecord {
     customerName: string;
 }
 
-const BeforeAfterFeature = () => {
+const _BeforeAfterFeature_INLINE = () => {
     const [beforeImage, setBeforeImage] = useState<string | null>(null);
     const [afterImage, setAfterImage] = useState<string | null>(null);
     const [sliderPosition, setSliderPosition] = useState(50);
@@ -2008,7 +2018,7 @@ interface CleaningSchedule {
     isActive: boolean;
 }
 
-const RecurringScheduleFeature = () => {
+const _RecurringScheduleFeature_INLINE = () => {
     const [schedules, setSchedules] = useState<CleaningSchedule[]>([
         { id: '1', customerName: '김철수', address: '서울시 강남구 역삼동', frequency: '매주', dayOfWeek: '월요일', time: '10:00', nextDate: '2024-01-15', notes: '거실, 화장실', isActive: true },
         { id: '2', customerName: '박영희', address: '서울시 서초구 반포동', frequency: '격주', dayOfWeek: '수요일', time: '14:00', nextDate: '2024-01-17', notes: '전체 청소', isActive: true },
@@ -2287,7 +2297,7 @@ interface CleaningSupply {
     lastOrder: string | null;
 }
 
-const SupplyTrackerFeature = () => {
+const _SupplyTrackerFeature_INLINE = () => {
     const [supplies, setSupplies] = useState<CleaningSupply[]>([
         { id: '1', name: '다목적 세정제', stock: 80, unit: '%', minStock: 30, lastOrder: null },
         { id: '2', name: '유리 클리너', stock: 45, unit: '%', minStock: 30, lastOrder: null },
@@ -2578,7 +2588,7 @@ const SupplyTrackerFeature = () => {
 };
 
 // Quality Score Feature with PDF Report
-const QualityScoreFeature = () => {
+const _QualityScoreFeature_INLINE = () => {
     const [score] = useState(92);
     const [completedTasks] = useState(24);
     const [satisfaction] = useState(4.8);
@@ -2681,7 +2691,7 @@ interface WorkHistory {
     worker: string;
 }
 
-const PipeDiagramFeature = () => {
+const _PipeDiagramFeature_INLINE = () => {
     const [selectedFloor, setSelectedFloor] = useState('1F');
     const [zoomLevel, setZoomLevel] = useState(100);
     const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
@@ -3028,7 +3038,7 @@ interface PartType {
     price: number;
 }
 
-const PartsCompatFeature = () => {
+const _PartsCompatFeature_INLINE = () => {
     const [selectedPipe, setSelectedPipe] = useState<string>('25mm-pvc');
     const [selectedPart, setSelectedPart] = useState<string>('elbow-90');
     const [isChecking, setIsChecking] = useState(false);
