@@ -17,6 +17,9 @@ import {
     FamilyNotifyFeature,
     WaterCalculatorFeature,
     EmergencyKitFeature,
+    EPrescriptionFeature,
+    InsuranceLinkFeature,
+    LabResultsFeature,
 } from './components';
 
 
@@ -3248,7 +3251,7 @@ interface PrescribedMed {
     instructions: string;
 }
 
-const EPrescriptionFeature = () => {
+const _EPrescriptionFeature_INLINE = () => {
     const [patientName, setPatientName] = useState('');
     const [patientBirthDate, setPatientBirthDate] = useState('');
     const [diagnosis, setDiagnosis] = useState('');
@@ -3524,7 +3527,7 @@ interface ServiceItem {
     coverageRate: number;
 }
 
-const InsuranceLinkFeature = () => {
+const _InsuranceLinkFeature_INLINE = () => {
     const [patientName, setPatientName] = useState('');
     const [insuranceNo, setInsuranceNo] = useState('');
     const [visitDate, setVisitDate] = useState(new Date().toISOString().split('T')[0]);
@@ -3747,7 +3750,7 @@ interface LabTest {
     items?: { name: string; value: string; unit: string; range: string; status: 'normal' | 'high' | 'low' }[];
 }
 
-const LabResultsFeature = () => {
+const _LabResultsFeature_INLINE = () => {
     const [selectedTest, setSelectedTest] = useState<LabTest | null>(null);
     const [showDetailModal, setShowDetailModal] = useState(false);
     const [patientName] = useState('김환자');
