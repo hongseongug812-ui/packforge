@@ -18,6 +18,9 @@ import WorkerPage from './pages/worker/WorkerPage';
 import TodayPage from './pages/worker/TodayPage';
 import TaskDetailPage from './pages/worker/TaskDetailPage';
 import MySalaryPage from './pages/worker/MySalaryPage';
+import TimesheetPage from './pages/worker/TimesheetPage';
+import AnnouncementsPage from './pages/worker/AnnouncementsPage';
+import LeaveRequestPage from './pages/worker/LeaveRequestPage';
 import TicketExecution from './pages/portal/TicketExecution';
 import ProtectedRoute from './components/ProtectedRoute';
 import { useSettingsStore, applyTheme, applyCompactMode } from './store/useSettingsStore';
@@ -54,9 +57,11 @@ function App() {
 
         {/* Worker Portal */}
         <Route path="/worker" element={<ProtectedRoute><TodayPage /></ProtectedRoute>} />
-        <Route path="/worker/schedule" element={<ProtectedRoute><TodayPage /></ProtectedRoute>} />
         <Route path="/worker/task/:taskId" element={<ProtectedRoute><TaskDetailPage /></ProtectedRoute>} />
         <Route path="/worker/salary" element={<ProtectedRoute><MySalaryPage /></ProtectedRoute>} />
+        <Route path="/worker/timesheet" element={<ProtectedRoute><TimesheetPage /></ProtectedRoute>} />
+        <Route path="/worker/announcements" element={<ProtectedRoute><AnnouncementsPage /></ProtectedRoute>} />
+        <Route path="/worker/leave" element={<ProtectedRoute><LeaveRequestPage /></ProtectedRoute>} />
         <Route path="/worker/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="/worker/old" element={<WorkerPage />} />
 

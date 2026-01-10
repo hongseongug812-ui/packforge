@@ -13,9 +13,10 @@ interface WorkerLayoutProps {
 
 const navItems = [
     { path: '/worker', icon: Home, label: '홈' },
-    { path: '/worker/schedule', icon: Calendar, label: '내 일정' },
+    { path: '/worker/timesheet', icon: Clock, label: '출퇴근' },
     { path: '/worker/salary', icon: DollarSign, label: '급여' },
-    { path: '/worker/profile', icon: User, label: '프로필' },
+    { path: '/worker/announcements', icon: Bell, label: '공지' },
+    { path: '/worker/leave', icon: Calendar, label: '휴가' },
 ];
 
 export default function WorkerLayout({ children, title, subtitle }: WorkerLayoutProps) {
