@@ -22,6 +22,7 @@ import TaskDetailPage from './pages/worker/TaskDetailPage';
 import MySalaryPage from './pages/worker/MySalaryPage';
 import TimesheetPage from './pages/worker/TimesheetPage';
 import AnnouncementsPage from './pages/worker/AnnouncementsPage';
+import AnnouncementsManagePage from './pages/admin/AnnouncementsManagePage';
 import LeaveRequestPage from './pages/worker/LeaveRequestPage';
 
 // Unified app pages
@@ -62,6 +63,7 @@ function App() {
         <Route path="/app/crm" element={<ProtectedRoute><CustomerListPage /></ProtectedRoute>} />
         <Route path="/app/marketplace" element={<ProtectedRoute><MarketplacePage /></ProtectedRoute>} />
         <Route path="/app/pack/:packId" element={<ProtectedRoute><PackFeaturePage /></ProtectedRoute>} />
+        <Route path="/app/announcements/manage" element={<ProtectedRoute><AnnouncementsManagePage /></ProtectedRoute>} />
 
         {/* Worker pages */}
         <Route path="/app/today" element={<ProtectedRoute><TodayPage /></ProtectedRoute>} />
