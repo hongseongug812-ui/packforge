@@ -20,6 +20,11 @@ import {
     EPrescriptionFeature,
     InsuranceLinkFeature,
     LabResultsFeature,
+    PartsInventoryFeature,
+    VitalChartFeature,
+    WarrantyTrackerFeature,
+    ModelDatabaseFeature,
+    TelemedicineFeature,
 } from './components';
 
 
@@ -70,7 +75,7 @@ const Modal = ({ isOpen, onClose, title, children }: { isOpen: boolean; onClose:
 
 // MedicationAlertFeature is now imported from ./components
 
-const PartsInventoryFeature = () => {
+const _PartsInventoryFeature_INLINE = () => {
     const [parts, setParts] = useState<Part[]>([
         { id: '1', name: '압축기', model: 'LG 전모델', stock: 5, price: 250000, purchaseUrl: 'https://www.coupang.com/np/search?q=에어컨+압축기' },
         { id: '2', name: '냉매 R410A', model: '범용', stock: 12, price: 80000, purchaseUrl: 'https://www.coupang.com/np/search?q=냉매+R410A' },
@@ -1165,7 +1170,7 @@ const WalkGpsFeature = () => {
     );
 };
 
-const VitalChartFeature = () => {
+const _VitalChartFeature_INLINE = () => {
     const [data] = useState([
         { date: '01/03', bp: 120, temp: 36.5, pulse: 72 },
         { date: '01/04', bp: 125, temp: 36.7, pulse: 75 },
@@ -1199,7 +1204,7 @@ const VitalChartFeature = () => {
     );
 };
 
-const WarrantyTrackerFeature = () => {
+const _WarrantyTrackerFeature_INLINE = () => {
     const [warranties, setWarranties] = useState([
         { id: '1', customer: '홍길동', model: 'LG 휘센', installDate: '2023-06-15', warrantyEnd: '2024-06-15', status: 'active' },
         { id: '2', customer: '김철수', model: '삼성 무풍', installDate: '2023-01-20', warrantyEnd: '2024-01-20', status: 'expiring' },
@@ -1246,7 +1251,7 @@ const WarrantyTrackerFeature = () => {
     );
 };
 
-const ModelDatabaseFeature = () => {
+const _ModelDatabaseFeature_INLINE = () => {
     const [search, setSearch] = useState('');
     const models = [
         { brand: 'LG', model: '휘센 FQ18VAKWAS', year: '2023', manual: true },
@@ -1276,7 +1281,7 @@ const ModelDatabaseFeature = () => {
     );
 };
 
-const TelemedicineFeature = () => {
+const _TelemedicineFeature_INLINE = () => {
     const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
     const callHistory = [
         { d: '2024-01-07', p: '김철수', t: '15분' },
