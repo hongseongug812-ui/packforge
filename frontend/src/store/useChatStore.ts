@@ -1,163 +1,229 @@
 import { create } from 'zustand';
-import { chatService, type ChatMessage, type ChatRoom } from '../services/chatService';
+import { chatService, type ChatMessage, type ChatRoom, type OnlineUser } from '../services/chatService';
 
 interface ChatState {
     rooms: ChatRoom[];
     messages: Record<string, ChatMessage[]>; // roomId -> messages
     activeRoomId: string | null;
     connectionStatus: 'connecting' | 'connected' | 'disconnected';
-    typingUsers: Record<string, string[]>; // roomId -> userIds
+    typingUsers: Record<string, { id: string; name: string }[]>; // roomId -> users typing
+    onlineUsers: OnlineUser[];
+    searchQuery: string;
 
     // Actions
-    connect: (userId: string) => void;
+    connect: (userData: { id: string; name: string; email: string }) => void;
     disconnect: () => void;
     setActiveRoom: (roomId: string | null) => void;
-    sendMessage: (content: string) => void;
+    sendMessage: (content: string, type?: 'text' | 'image' | 'file', fileUrl?: string, fileName?: string) => void;
     markAsRead: (roomId: string) => void;
-    addMessage: (message: ChatMessage) => void;
+    createRoom: (name: string, type: 'direct' | 'group', participants: string[]) => void;
+    sendTyping: (isTyping: boolean) => void;
+    setSearchQuery: (query: string) => void;
+    getFilteredRooms: () => ChatRoom[];
 }
 
-// Mock rooms data
-const mockRooms: ChatRoom[] = [
-    {
-        id: 'room_general',
-        name: '전체 공지',
-        type: 'group',
-        participants: [
-            { id: '1', name: '김철수' },
-            { id: '2', name: '이영희' },
-            { id: '3', name: '박지민' },
-        ],
-        unreadCount: 2,
-    },
-    {
-        id: 'room_team',
-        name: '기술팀',
-        type: 'group',
-        participants: [
-            { id: '1', name: '김철수' },
-            { id: '2', name: '이영희' },
-        ],
-        unreadCount: 0,
-    },
-    {
-        id: 'room_direct_1',
-        name: '김철수',
-        type: 'direct',
-        participants: [{ id: '1', name: '김철수' }],
-        unreadCount: 1,
-    },
-    {
-        id: 'room_direct_2',
-        name: '박매니저',
-        type: 'direct',
-        participants: [{ id: 'manager', name: '박매니저' }],
-        unreadCount: 0,
-    },
-];
-
-// Mock messages
-const mockMessages: Record<string, ChatMessage[]> = {
-    'room_general': [
-        { id: '1', roomId: 'room_general', senderId: 'manager', senderName: '박매니저', content: '안녕하세요, 이번 주 회의 일정 공지드립니다.', timestamp: '2026-01-10T09:00:00', type: 'text', read: true },
-        { id: '2', roomId: 'room_general', senderId: '1', senderName: '김철수', content: '네, 확인했습니다!', timestamp: '2026-01-10T09:05:00', type: 'text', read: true },
-        { id: '3', roomId: 'room_general', senderId: 'manager', senderName: '박매니저', content: '수요일 오후 2시에 진행됩니다.', timestamp: '2026-01-10T09:10:00', type: 'text', read: false },
-    ],
-    'room_team': [
-        { id: '4', roomId: 'room_team', senderId: '2', senderName: '이영희', content: '오늘 작업 잘 마무리했습니다.', timestamp: '2026-01-10T17:00:00', type: 'text', read: true },
-    ],
-    'room_direct_1': [
-        { id: '5', roomId: 'room_direct_1', senderId: '1', senderName: '김철수', content: '혹시 내일 시간 괜찮으세요?', timestamp: '2026-01-10T14:00:00', type: 'text', read: false },
-    ],
-};
-
 export const useChatStore = create<ChatState>((set, get) => ({
-    rooms: mockRooms,
-    messages: mockMessages,
+    rooms: [],
+    messages: {},
     activeRoomId: null,
     connectionStatus: 'disconnected',
     typingUsers: {},
+    onlineUsers: [],
+    searchQuery: '',
 
-    connect: (userId: string) => {
-        chatService.connect(userId);
+    connect: (userData) => {
+        chatService.connect(userData);
 
+        // Connection status
         chatService.onStatus((status) => {
             set({ connectionStatus: status });
+
+            // Fetch rooms when connected
+            if (status === 'connected') {
+                chatService.getRooms();
+            }
         });
 
-        chatService.onMessage((message) => {
-            get().addMessage(message);
-        });
-
-        chatService.onTyping(({ roomId, userId, isTyping }) => {
+        // Rooms update
+        chatService.onRooms((rooms) => {
             set((state) => {
-                const current = state.typingUsers[roomId] || [];
-                if (isTyping && !current.includes(userId)) {
-                    return { typingUsers: { ...state.typingUsers, [roomId]: [...current, userId] } };
-                } else if (!isTyping) {
-                    return { typingUsers: { ...state.typingUsers, [roomId]: current.filter(id => id !== userId) } };
+                // Merge new rooms with existing
+                const existingRooms = new Map(state.rooms.map(r => [r.id, r]));
+                rooms.forEach(room => {
+                    existingRooms.set(room.id, {
+                        ...existingRooms.get(room.id),
+                        ...room,
+                        unreadCount: existingRooms.get(room.id)?.unreadCount ?? 0,
+                    });
+                });
+                return { rooms: Array.from(existingRooms.values()) };
+            });
+        });
+
+        // New messages
+        chatService.onMessage((message) => {
+            set((state) => {
+                const roomMessages = state.messages[message.roomId] || [];
+
+                // Avoid duplicates
+                if (roomMessages.some(m => m.id === message.id)) {
+                    return state;
+                }
+
+                const isActiveRoom = state.activeRoomId === message.roomId;
+                const isMyMessage = message.senderId === userData.id;
+
+                // Update unread count if not active room and not my message
+                const updatedRooms = state.rooms.map(room => {
+                    if (room.id === message.roomId) {
+                        return {
+                            ...room,
+                            lastMessage: message,
+                            unreadCount: (isActiveRoom || isMyMessage) ? room.unreadCount : room.unreadCount + 1,
+                        };
+                    }
+                    return room;
+                });
+
+                return {
+                    messages: {
+                        ...state.messages,
+                        [message.roomId]: [...roomMessages, message],
+                    },
+                    rooms: updatedRooms,
+                };
+            });
+        });
+
+        // Typing indicators
+        chatService.onTyping((data) => {
+            set((state) => {
+                const current = state.typingUsers[data.roomId] || [];
+
+                if (data.isTyping) {
+                    // Add user if not already typing
+                    if (!current.some(u => u.id === data.userId)) {
+                        return {
+                            typingUsers: {
+                                ...state.typingUsers,
+                                [data.roomId]: [...current, { id: data.userId, name: data.userName }],
+                            },
+                        };
+                    }
+                } else {
+                    // Remove user from typing
+                    return {
+                        typingUsers: {
+                            ...state.typingUsers,
+                            [data.roomId]: current.filter(u => u.id !== data.userId),
+                        },
+                    };
                 }
                 return state;
+            });
+        });
+
+        // Online users
+        chatService.onOnlineUsers((users) => {
+            set({ onlineUsers: users });
+        });
+
+        // User status changes
+        chatService.onUserStatus((data) => {
+            set((state) => {
+                const updatedUsers = state.onlineUsers.map(u =>
+                    u.id === data.userId ? { ...u, online: data.online } : u
+                );
+
+                // Add new user if not exists
+                if (!state.onlineUsers.some(u => u.id === data.userId) && data.online) {
+                    updatedUsers.push({ id: data.userId, name: data.name, email: '', online: true });
+                }
+
+                return { onlineUsers: updatedUsers };
+            });
+        });
+
+        // Read receipts
+        chatService.onMessagesRead((data) => {
+            set((state) => {
+                const roomMessages = state.messages[data.roomId];
+                if (!roomMessages) return state;
+
+                return {
+                    messages: {
+                        ...state.messages,
+                        [data.roomId]: roomMessages.map(msg =>
+                            data.messageIds.includes(msg.id) ? { ...msg, read: true } : msg
+                        ),
+                    },
+                };
             });
         });
     },
 
     disconnect: () => {
         chatService.disconnect();
+        set({ connectionStatus: 'disconnected' });
     },
 
-    setActiveRoom: (roomId: string | null) => {
+    setActiveRoom: (roomId) => {
         set({ activeRoomId: roomId });
+
         if (roomId) {
+            // Fetch messages for this room
+            chatService.getMessages(roomId);
+            // Mark as read
             get().markAsRead(roomId);
         }
     },
 
-    sendMessage: (content: string) => {
+    sendMessage: (content, type = 'text', fileUrl, fileName) => {
         const { activeRoomId } = get();
         if (!activeRoomId || !content.trim()) return;
 
-        const message = chatService.sendMessage(activeRoomId, content);
-        get().addMessage(message);
+        chatService.sendMessage(activeRoomId, content, type, fileUrl, fileName);
     },
 
-    markAsRead: (roomId: string) => {
+    markAsRead: (roomId) => {
+        const messages = get().messages[roomId] || [];
+        const unreadIds = messages.filter(m => !m.read).map(m => m.id);
+
+        if (unreadIds.length > 0) {
+            chatService.markAsRead(roomId, unreadIds);
+        }
+
+        // Update local state
         set((state) => ({
             rooms: state.rooms.map(room =>
                 room.id === roomId ? { ...room, unreadCount: 0 } : room
             ),
-            messages: {
-                ...state.messages,
-                [roomId]: (state.messages[roomId] || []).map(msg => ({ ...msg, read: true })),
-            },
         }));
     },
 
-    addMessage: (message: ChatMessage) => {
-        set((state) => {
-            const roomMessages = state.messages[message.roomId] || [];
-            // Avoid duplicates
-            if (roomMessages.some(m => m.id === message.id)) {
-                return state;
-            }
+    createRoom: (name, type, participants) => {
+        chatService.createRoom(name, type, participants);
+    },
 
-            const isActiveRoom = state.activeRoomId === message.roomId;
+    sendTyping: (isTyping) => {
+        const { activeRoomId } = get();
+        if (activeRoomId) {
+            chatService.sendTyping(activeRoomId, isTyping);
+        }
+    },
 
-            return {
-                messages: {
-                    ...state.messages,
-                    [message.roomId]: [...roomMessages, message],
-                },
-                rooms: state.rooms.map(room =>
-                    room.id === message.roomId
-                        ? {
-                            ...room,
-                            lastMessage: message,
-                            unreadCount: isActiveRoom ? 0 : room.unreadCount + 1,
-                        }
-                        : room
-                ),
-            };
-        });
+    setSearchQuery: (query) => {
+        set({ searchQuery: query });
+    },
+
+    getFilteredRooms: () => {
+        const { rooms, searchQuery } = get();
+        if (!searchQuery.trim()) return rooms;
+
+        const lowerQuery = searchQuery.toLowerCase();
+        return rooms.filter(room =>
+            room.name.toLowerCase().includes(lowerQuery) ||
+            room.lastMessage?.content.toLowerCase().includes(lowerQuery)
+        );
     },
 }));
