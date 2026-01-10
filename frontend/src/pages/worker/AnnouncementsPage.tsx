@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import {
-    Bell, Pin, Calendar, ChevronRight, X, AlertCircle, Info, CheckCircle,
+    Bell, Pin, Calendar, ChevronRight, X, AlertCircle, Info,
     Search, Filter, BookmarkPlus, Bookmark, Eye, Clock, Megaphone,
-    Sparkles, CheckCheck, ChevronDown
+    Sparkles, CheckCheck, ChevronDown, Plus, Edit2, Trash2, Send, PinOff
 } from 'lucide-react';
 import WorkerLayout from '../../components/layout/WorkerLayout';
 import { useBrandStore } from '../../store/useBrandStore';
+import { useAuthStore } from '../../store/useAuthStore';
 
 interface Announcement {
     id: string;
@@ -46,12 +47,26 @@ const categoryConfig = {
 
 export default function AnnouncementsPage() {
     const { primaryColor } = useBrandStore();
+    const { user } = useAuthStore();
+    const isAdmin = user?.role === 'admin' || user?.role === 'owner';
+
     const [announcements, setAnnouncements] = useState(mockAnnouncements);
     const [selectedAnnouncement, setSelectedAnnouncement] = useState<Announcement | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedCategory, setSelectedCategory] = useState<string>('all');
     const [selectedType, setSelectedType] = useState<string>('all');
     const [showFilters, setShowFilters] = useState(false);
+    const [showWriteModal, setShowWriteModal] = useState(false);
+    const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null);
+    const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+    const [formData, setFormData] = useState({
+        title: '',
+        content: '',
+        type: 'info' as Announcement['type'],
+        category: 'general' as Announcement['category'],
+        pinned: false,
+    });
+
 
     const unreadCount = announcements.filter(a => !a.read).length;
 
@@ -83,6 +98,63 @@ export default function AnnouncementsPage() {
 
     const markAllAsRead = () => {
         setAnnouncements(prev => prev.map(a => ({ ...a, read: true })));
+    };
+
+    // Admin functions
+    const openCreateModal = () => {
+        setFormData({ title: '', content: '', type: 'info', category: 'general', pinned: false });
+        setEditingAnnouncement(null);
+        setShowWriteModal(true);
+    };
+
+    const openEditModal = (e: React.MouseEvent, announcement: Announcement) => {
+        e.stopPropagation();
+        setFormData({
+            title: announcement.title,
+            content: announcement.content,
+            type: announcement.type,
+            category: announcement.category,
+            pinned: announcement.pinned,
+        });
+        setEditingAnnouncement(announcement);
+        setShowWriteModal(true);
+    };
+
+    const handleSave = () => {
+        if (!formData.title.trim() || !formData.content.trim()) return;
+
+        if (editingAnnouncement) {
+            setAnnouncements(prev => prev.map(a =>
+                a.id === editingAnnouncement.id
+                    ? { ...a, ...formData }
+                    : a
+            ));
+        } else {
+            const newAnnouncement: Announcement = {
+                id: `ann_${Date.now()}`,
+                ...formData,
+                date: new Date().toISOString().split('T')[0],
+                read: true,
+                bookmarked: false,
+                author: user?.name || '관리자',
+                views: 0,
+            };
+            setAnnouncements(prev => [newAnnouncement, ...prev]);
+        }
+
+        setShowWriteModal(false);
+    };
+
+    const handleDelete = (id: string) => {
+        setAnnouncements(prev => prev.filter(a => a.id !== id));
+        setDeleteConfirm(null);
+    };
+
+    const togglePin = (e: React.MouseEvent, id: string) => {
+        e.stopPropagation();
+        setAnnouncements(prev => prev.map(a =>
+            a.id === id ? { ...a, pinned: !a.pinned } : a
+        ));
     };
 
     const AnnouncementCard = ({ announcement, featured = false }: { announcement: Announcement; featured?: boolean }) => {
@@ -210,15 +282,27 @@ export default function AnnouncementsPage() {
                         </div>
                     )}
                 </div>
-                {unreadCount > 0 && (
-                    <button
-                        onClick={markAllAsRead}
-                        className="flex items-center gap-2 px-3 py-2 text-sm text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-                    >
-                        <CheckCheck className="w-4 h-4" />
-                        모두 읽음
-                    </button>
-                )}
+                <div className="flex items-center gap-2">
+                    {unreadCount > 0 && (
+                        <button
+                            onClick={markAllAsRead}
+                            className="flex items-center gap-2 px-3 py-2 text-sm text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                        >
+                            <CheckCheck className="w-4 h-4" />
+                            모두 읽음
+                        </button>
+                    )}
+                    {isAdmin && (
+                        <button
+                            onClick={openCreateModal}
+                            className="flex items-center gap-2 px-4 py-2 rounded-xl text-white font-medium shadow-lg hover:shadow-xl transition-all"
+                            style={{ backgroundColor: primaryColor }}
+                        >
+                            <Plus className="w-4 h-4" />
+                            공지 작성
+                        </button>
+                    )}
+                </div>
             </div>
 
             {/* Search and Filters */}
@@ -373,8 +457,8 @@ export default function AnnouncementsPage() {
                                     setSelectedAnnouncement({ ...selectedAnnouncement, bookmarked: !selectedAnnouncement.bookmarked });
                                 }}
                                 className={`flex-1 py-3 rounded-xl font-medium flex items-center justify-center gap-2 transition-colors ${selectedAnnouncement.bookmarked
-                                        ? 'bg-amber-50 text-amber-600 border border-amber-200'
-                                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                    ? 'bg-amber-50 text-amber-600 border border-amber-200'
+                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                                     }`}
                             >
                                 {selectedAnnouncement.bookmarked ? (
@@ -391,9 +475,175 @@ export default function AnnouncementsPage() {
                                 확인
                             </button>
                         </div>
+
+                        {/* Admin Actions in Detail Modal */}
+                        {isAdmin && (
+                            <div className="px-4 pb-4 flex gap-2">
+                                <button
+                                    onClick={(e) => {
+                                        openEditModal(e, selectedAnnouncement);
+                                        setSelectedAnnouncement(null);
+                                    }}
+                                    className="flex-1 py-2 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center gap-2 text-sm"
+                                >
+                                    <Edit2 className="w-4 h-4" /> 수정
+                                </button>
+                                <button
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        togglePin(e, selectedAnnouncement.id);
+                                        setSelectedAnnouncement({ ...selectedAnnouncement, pinned: !selectedAnnouncement.pinned });
+                                    }}
+                                    className={`flex-1 py-2 rounded-lg flex items-center justify-center gap-2 text-sm ${selectedAnnouncement.pinned ? 'bg-orange-100 text-orange-600' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                                >
+                                    {selectedAnnouncement.pinned ? <><PinOff className="w-4 h-4" /> 고정 해제</> : <><Pin className="w-4 h-4" /> 고정</>}
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        setDeleteConfirm(selectedAnnouncement.id);
+                                        setSelectedAnnouncement(null);
+                                    }}
+                                    className="flex-1 py-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 flex items-center justify-center gap-2 text-sm"
+                                >
+                                    <Trash2 className="w-4 h-4" /> 삭제
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* Write/Edit Modal */}
+            {showWriteModal && (
+                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden shadow-2xl">
+                        <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+                            <h2 className="text-xl font-bold text-slate-800">
+                                {editingAnnouncement ? '공지 수정' : '새 공지 작성'}
+                            </h2>
+                            <button onClick={() => setShowWriteModal(false)} className="p-2 hover:bg-slate-100 rounded-lg">
+                                <X className="w-5 h-5 text-slate-500" />
+                            </button>
+                        </div>
+
+                        <div className="p-6 space-y-5 overflow-y-auto max-h-[60vh]">
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-2">제목</label>
+                                <input
+                                    type="text"
+                                    value={formData.title}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+                                    placeholder="공지 제목을 입력하세요"
+                                    className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700 mb-2">유형</label>
+                                    <div className="relative">
+                                        <select
+                                            value={formData.type}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, type: e.target.value as Announcement['type'] }))}
+                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none bg-white"
+                                        >
+                                            {Object.entries(typeConfig).map(([key, val]) => (
+                                                <option key={key} value={key}>{val.label}</option>
+                                            ))}
+                                        </select>
+                                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700 mb-2">카테고리</label>
+                                    <div className="relative">
+                                        <select
+                                            value={formData.category}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, category: e.target.value as Announcement['category'] }))}
+                                            className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none bg-white"
+                                        >
+                                            {Object.entries(categoryConfig).map(([key, val]) => (
+                                                <option key={key} value={key}>{val.label}</option>
+                                            ))}
+                                        </select>
+                                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-2">내용</label>
+                                <textarea
+                                    value={formData.content}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, content: e.target.value }))}
+                                    placeholder="공지 내용을 입력하세요..."
+                                    rows={6}
+                                    className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                                />
+                            </div>
+
+                            <label className="flex items-center gap-3 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={formData.pinned}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, pinned: e.target.checked }))}
+                                    className="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                />
+                                <div>
+                                    <p className="font-medium text-slate-700">상단 고정</p>
+                                    <p className="text-sm text-slate-500">이 공지를 목록 상단에 고정합니다</p>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div className="p-6 border-t border-slate-100 flex gap-3">
+                            <button
+                                onClick={() => setShowWriteModal(false)}
+                                className="flex-1 py-3 border border-slate-200 rounded-xl font-medium text-slate-600 hover:bg-slate-50"
+                            >
+                                취소
+                            </button>
+                            <button
+                                onClick={handleSave}
+                                disabled={!formData.title.trim() || !formData.content.trim()}
+                                className="flex-1 py-3 rounded-xl font-bold text-white flex items-center justify-center gap-2 disabled:opacity-50"
+                                style={{ backgroundColor: primaryColor }}
+                            >
+                                <Send className="w-4 h-4" />
+                                {editingAnnouncement ? '수정' : '게시'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Delete Confirmation */}
+            {deleteConfirm && (
+                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+                        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-100 flex items-center justify-center">
+                            <Trash2 className="w-8 h-8 text-red-500" />
+                        </div>
+                        <h3 className="text-xl font-bold text-slate-800 text-center mb-2">공지 삭제</h3>
+                        <p className="text-slate-500 text-center mb-6">이 공지사항을 삭제하시겠습니까?<br />삭제된 공지는 복구할 수 없습니다.</p>
+                        <div className="flex gap-3">
+                            <button
+                                onClick={() => setDeleteConfirm(null)}
+                                className="flex-1 py-3 border border-slate-200 rounded-xl font-medium text-slate-600 hover:bg-slate-50"
+                            >
+                                취소
+                            </button>
+                            <button
+                                onClick={() => handleDelete(deleteConfirm)}
+                                className="flex-1 py-3 bg-red-500 rounded-xl font-bold text-white hover:bg-red-600"
+                            >
+                                삭제
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
         </WorkerLayout>
     );
 }
+
