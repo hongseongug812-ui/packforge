@@ -21,14 +21,9 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useBrandStore } from '../../store/useBrandStore';
+import { useNotificationStore } from '../../store/useNotificationStore';
 import { getInstalledPacks } from '../../data/packDefinitions';
-
-// Mock notifications
-const mockNotifications = [
-    { id: 1, title: '신규 티켓 배정', message: '홍길동 고객님의 수리 요청이 등록되었습니다.', time: '5분 전', unread: true },
-    { id: 2, title: '작업 완료', message: '김철수 직원이 제주시 방문 서비스를 완료했습니다.', time: '1시간 전', unread: true },
-    { id: 3, title: '정산 완료', message: '12월 급여 정산이 완료되었습니다.', time: '어제', unread: false },
-];
+import { MessageSquare, Check } from 'lucide-react';
 
 interface AdminLayoutProps {
     children: React.ReactNode;
@@ -48,6 +43,115 @@ const navItems = [
 const bottomNavItems = [
     { path: '/admin/settings/brand', icon: Palette, label: '브랜드 설정' },
 ];
+
+// Notification Bell Component
+const NotificationBell = ({ showNotifications, setShowNotifications, setShowProfile, primaryColor }: {
+    showNotifications: boolean;
+    setShowNotifications: (show: boolean) => void;
+    setShowProfile: (show: boolean) => void;
+    primaryColor: string;
+}) => {
+    const { notifications, markAsRead, markAllAsRead, removeNotification, unreadCount } = useNotificationStore();
+    const count = unreadCount();
+
+    const getTypeIcon = (type: string) => {
+        switch (type) {
+            case 'inquiry': return <MessageSquare className="w-4 h-4 text-purple-500" />;
+            case 'success': return <Check className="w-4 h-4 text-green-500" />;
+            default: return <Bell className="w-4 h-4 text-blue-500" />;
+        }
+    };
+
+    const formatTime = (timestamp: string) => {
+        const diff = Date.now() - new Date(timestamp).getTime();
+        const minutes = Math.floor(diff / 60000);
+        if (minutes < 1) return '방금 전';
+        if (minutes < 60) return `${minutes}분 전`;
+        const hours = Math.floor(minutes / 60);
+        if (hours < 24) return `${hours}시간 전`;
+        return `${Math.floor(hours / 24)}일 전`;
+    };
+
+    return (
+        <>
+            <button
+                onClick={() => { setShowNotifications(!showNotifications); setShowProfile(false); }}
+                className="relative p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+            >
+                <Bell className="w-5 h-5" />
+                {count > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center">
+                        {count > 9 ? '9+' : count}
+                    </span>
+                )}
+            </button>
+
+            {showNotifications && (
+                <div className="absolute right-0 top-12 w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+                    <div className="p-4 border-b border-slate-100 flex items-center justify-between" style={{ background: `linear-gradient(135deg, ${primaryColor}10, ${primaryColor}05)` }}>
+                        <div className="flex items-center gap-2">
+                            <Bell className="w-5 h-5" style={{ color: primaryColor }} />
+                            <h3 className="font-bold text-slate-800">알림</h3>
+                            {count > 0 && <span className="text-xs px-2 py-0.5 bg-red-100 text-red-600 rounded-full">{count}개 새 알림</span>}
+                        </div>
+                        <div className="flex items-center gap-2">
+                            {count > 0 && (
+                                <button onClick={markAllAsRead} className="text-xs text-blue-600 hover:text-blue-700 font-medium">
+                                    모두 읽음
+                                </button>
+                            )}
+                            <button onClick={() => setShowNotifications(false)} className="text-slate-400 hover:text-slate-600">
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                    </div>
+                    <div className="max-h-80 overflow-y-auto">
+                        {notifications.length === 0 ? (
+                            <div className="p-8 text-center">
+                                <Bell className="w-12 h-12 text-slate-200 mx-auto mb-2" />
+                                <p className="text-sm text-slate-500">알림이 없습니다</p>
+                            </div>
+                        ) : (
+                            notifications.map(notif => (
+                                <div
+                                    key={notif.id}
+                                    onClick={() => markAsRead(notif.id)}
+                                    className={`p-4 border-b border-slate-50 hover:bg-slate-50 cursor-pointer transition-colors ${!notif.read ? 'bg-blue-50/50' : ''}`}
+                                >
+                                    <div className="flex items-start gap-3">
+                                        <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0">
+                                            {getTypeIcon(notif.type)}
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex items-center gap-2">
+                                                <p className="font-semibold text-sm text-slate-800">{notif.title}</p>
+                                                {!notif.read && <span className="w-2 h-2 bg-blue-500 rounded-full" />}
+                                            </div>
+                                            <p className="text-xs text-slate-500 mt-1 line-clamp-2">{notif.message}</p>
+                                            <p className="text-xs text-slate-400 mt-1">{formatTime(notif.timestamp)}</p>
+                                        </div>
+                                        <button
+                                            onClick={(e) => { e.stopPropagation(); removeNotification(notif.id); }}
+                                            className="p-1 text-slate-300 hover:text-slate-500 hover:bg-slate-100 rounded transition-colors"
+                                        >
+                                            <X className="w-3 h-3" />
+                                        </button>
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                    {notifications.length > 0 && (
+                        <div className="p-3 text-center border-t border-slate-100 bg-slate-50">
+                            <span className="text-xs text-slate-400">{notifications.length}개의 알림</span>
+                        </div>
+                    )}
+                </div>
+            )}
+        </>
+    );
+};
+
 
 export default function AdminLayout({ children, title, subtitle }: AdminLayoutProps) {
     const location = useLocation();
@@ -247,41 +351,12 @@ export default function AdminLayout({ children, title, subtitle }: AdminLayoutPr
                         <div className="flex items-center gap-2">
                             {/* Notifications */}
                             <div className="relative">
-                                <button
-                                    onClick={() => { setShowNotifications(!showNotifications); setShowProfile(false); }}
-                                    className="relative p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-                                >
-                                    <Bell className="w-5 h-5" />
-                                    <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />
-                                </button>
-
-                                {showNotifications && (
-                                    <div className="absolute right-0 top-12 w-80 bg-white rounded-xl shadow-lg border border-slate-200 z-50">
-                                        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-                                            <h3 className="font-semibold text-slate-800">알림</h3>
-                                            <button onClick={() => setShowNotifications(false)} className="text-slate-400 hover:text-slate-600">
-                                                <X className="w-4 h-4" />
-                                            </button>
-                                        </div>
-                                        <div className="max-h-80 overflow-y-auto">
-                                            {mockNotifications.map(notif => (
-                                                <div key={notif.id} className={`p-4 border-b border-slate-50 hover:bg-slate-50 cursor-pointer ${notif.unread ? 'bg-blue-50/50' : ''}`}>
-                                                    <div className="flex items-start gap-3">
-                                                        <div className={`w-2 h-2 rounded-full mt-2 ${notif.unread ? 'bg-blue-500' : 'bg-transparent'}`} />
-                                                        <div className="flex-1">
-                                                            <p className="font-medium text-sm text-slate-800">{notif.title}</p>
-                                                            <p className="text-xs text-slate-500 mt-1">{notif.message}</p>
-                                                            <p className="text-xs text-slate-400 mt-1">{notif.time}</p>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                        <div className="p-3 text-center border-t border-slate-100">
-                                            <button className="text-sm text-blue-600 hover:text-blue-700 font-medium">모든 알림 보기</button>
-                                        </div>
-                                    </div>
-                                )}
+                                <NotificationBell
+                                    showNotifications={showNotifications}
+                                    setShowNotifications={setShowNotifications}
+                                    setShowProfile={setShowProfile}
+                                    primaryColor={primaryColor}
+                                />
                             </div>
 
                             {/* Profile */}

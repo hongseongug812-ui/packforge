@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import AdminLayout from '../../components/layout/AdminLayout';
 import { useBrandStore } from '../../store/useBrandStore';
+import { useNotificationStore } from '../../store/useNotificationStore';
 import { packDefinitions, type PackDefinition } from '../../data/packDefinitions';
 
 const packStats: Record<string, { rating: number; installs: number; reviews: number }> = {
@@ -324,7 +325,14 @@ export default function MarketplacePage() {
                             ))}
                         </div>
                         <button
-                            onClick={() => showToast('문의가 접수되었습니다. 담당자가 곧 연락드리겠습니다!')}
+                            onClick={() => {
+                                showToast('문의가 접수되었습니다. 담당자가 곧 연락드리겠습니다!');
+                                useNotificationStore.getState().addNotification({
+                                    type: 'inquiry',
+                                    title: '📧 맞춤 템플릿 문의',
+                                    message: '새로운 커스텀 템플릿 제작 문의가 접수되었습니다. 확인 후 고객에게 연락해 주세요.',
+                                });
+                            }}
                             className="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all shadow-md hover:shadow-lg"
                         >
                             📧 커스텀 문의하기
