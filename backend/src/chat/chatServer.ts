@@ -671,8 +671,31 @@ export function setupChatServer(httpServer: HttpServer): SocketIOServer {
             socket.emit('whiteboard_init', { roomId, drawings });
         });
 
+        // ========== URGENT ANNOUNCEMENT NOTIFICATION ==========
+        socket.on('urgent_announcement', (data: {
+            title: string;
+            content: string;
+            type: 'urgent' | 'important';
+            author: string;
+            date: string;
+        }) => {
+            console.log(`[Announcement] ${data.type.toUpperCase()}: ${data.title} by ${data.author}`);
+
+            // Broadcast to ALL connected users
+            io.emit('urgent_announcement', {
+                id: `ann_${Date.now()}`,
+                title: data.title,
+                content: data.content,
+                type: data.type,
+                author: data.author,
+                date: data.date,
+                timestamp: new Date().toISOString()
+            });
+        });
+
 
         socket.on('disconnect', () => {
+
             const userId = socketToUser.get(socket.id);
             if (userId) {
                 const user = users.get(userId);

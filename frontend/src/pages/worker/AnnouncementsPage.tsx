@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
     Bell, Pin, Calendar, ChevronRight, X, AlertCircle, Info,
     Search, Filter, BookmarkPlus, Bookmark, Eye, Clock, Megaphone,
@@ -7,6 +7,7 @@ import {
 import WorkerLayout from '../../components/layout/WorkerLayout';
 import { useBrandStore } from '../../store/useBrandStore';
 import { useAuthStore } from '../../store/useAuthStore';
+import { chatService } from '../../services/chatService';
 
 interface Announcement {
     id: string;
@@ -66,7 +67,57 @@ export default function AnnouncementsPage() {
         category: 'general' as Announcement['category'],
         pinned: false,
     });
+    const [urgentNotification, setUrgentNotification] = useState<{
+        show: boolean;
+        title: string;
+        content: string;
+        type: string;
+        author: string;
+    } | null>(null);
 
+    // Listen for urgent announcements from other users
+    useEffect(() => {
+        const socket = chatService.getSocket();
+        if (!socket) return;
+
+        const handleUrgentAnnouncement = (data: any) => {
+            // Don't show notification if we created it
+            if (data.author === user?.name) return;
+
+            setUrgentNotification({
+                show: true,
+                title: data.title,
+                content: data.content,
+                type: data.type,
+                author: data.author
+            });
+
+            // Auto-hide after 8 seconds
+            setTimeout(() => setUrgentNotification(null), 8000);
+
+            // Also add to announcements list
+            const newAnn: Announcement = {
+                id: data.id,
+                title: data.title,
+                content: data.content,
+                type: data.type,
+                category: 'general',
+                date: data.date || new Date().toISOString().split('T')[0],
+                pinned: data.type === 'urgent',
+                read: false,
+                bookmarked: false,
+                author: data.author,
+                views: 0
+            };
+            setAnnouncements(prev => [newAnn, ...prev]);
+        };
+
+        socket.on('urgent_announcement', handleUrgentAnnouncement);
+
+        return () => {
+            socket.off('urgent_announcement', handleUrgentAnnouncement);
+        };
+    }, [user?.name]);
 
     const unreadCount = announcements.filter(a => !a.read).length;
 
@@ -123,6 +174,9 @@ export default function AnnouncementsPage() {
     const handleSave = () => {
         if (!formData.title.trim() || !formData.content.trim()) return;
 
+        const dateStr = new Date().toISOString().split('T')[0];
+        const authorName = user?.name || '관리자';
+
         if (editingAnnouncement) {
             setAnnouncements(prev => prev.map(a =>
                 a.id === editingAnnouncement.id
@@ -133,17 +187,32 @@ export default function AnnouncementsPage() {
             const newAnnouncement: Announcement = {
                 id: `ann_${Date.now()}`,
                 ...formData,
-                date: new Date().toISOString().split('T')[0],
+                date: dateStr,
                 read: true,
                 bookmarked: false,
-                author: user?.name || '관리자',
+                author: authorName,
                 views: 0,
             };
             setAnnouncements(prev => [newAnnouncement, ...prev]);
+
+            // Send urgent/important notification to all users
+            if (formData.type === 'urgent' || formData.type === 'important') {
+                const socket = chatService.getSocket();
+                if (socket) {
+                    socket.emit('urgent_announcement', {
+                        title: formData.title,
+                        content: formData.content,
+                        type: formData.type,
+                        author: authorName,
+                        date: dateStr
+                    });
+                }
+            }
         }
 
         setShowWriteModal(false);
     };
+
 
     const handleDelete = (id: string) => {
         setAnnouncements(prev => prev.filter(a => a.id !== id));
@@ -271,7 +340,37 @@ export default function AnnouncementsPage() {
 
     return (
         <WorkerLayout title="공지사항" subtitle="회사 소식과 중요 안내">
+            {/* Urgent Notification Toast */}
+            {urgentNotification && (
+                <div className={`fixed top-4 right-4 z-50 max-w-md w-full animate-in slide-in-from-top-2 shadow-2xl rounded-2xl overflow-hidden ${urgentNotification.type === 'urgent' ? 'bg-gradient-to-r from-red-500 to-rose-500' : 'bg-gradient-to-r from-amber-500 to-orange-500'}`}>
+                    <div className="p-4 text-white">
+                        <div className="flex items-start gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
+                                <Bell className="w-5 h-5" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 mb-1">
+                                    <span className="px-2 py-0.5 bg-white/20 rounded-full text-xs font-bold">
+                                        {urgentNotification.type === 'urgent' ? '🚨 긴급' : '⚠️ 중요'}
+                                    </span>
+                                </div>
+                                <h4 className="font-bold text-lg truncate">{urgentNotification.title}</h4>
+                                <p className="text-white/80 text-sm line-clamp-2">{urgentNotification.content}</p>
+                                <p className="text-white/60 text-xs mt-2">{urgentNotification.author}</p>
+                            </div>
+                            <button
+                                onClick={() => setUrgentNotification(null)}
+                                className="p-1 hover:bg-white/20 rounded-lg transition-colors"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Header Stats */}
+
             <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
                     {unreadCount > 0 && (
