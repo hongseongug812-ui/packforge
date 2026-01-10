@@ -1,5 +1,5 @@
 // 티켓 상태
-export type TicketStatus = 'Unassigned' | 'Assigned' | 'Done';
+export type TicketStatus = 'Unassigned' | 'Assigned' | 'InProgress' | 'Completed' | 'Done';
 
 // 티켓 유형
 export type TicketType = 'Care' | 'Repair';
@@ -8,6 +8,7 @@ export type TicketType = 'Care' | 'Repair';
 export interface Customer {
     name: string;
     address: string;
+    phone?: string;
 }
 
 // 일정
@@ -21,6 +22,9 @@ export interface TicketResult {
     checkInTime: string | null;
     formData: Record<string, unknown>;
     signature: string | null;
+    note?: string;
+    status?: 'success' | 'partial' | 'failed';
+    completedAt?: string;
 }
 
 // 티켓
@@ -33,6 +37,7 @@ export interface Ticket {
     schedule: Schedule;
     result: TicketResult;
     assignedWorkerId?: string;
+    description?: string;
 }
 
 // 직원 역할
